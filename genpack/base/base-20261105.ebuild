@@ -118,6 +118,7 @@ src_install() {
     doins "${FILESDIR}/genpack-init-mysql.py"
     doins "${FILESDIR}/genpack-init-postfix.py"
     doins "${FILESDIR}/genpack-init-sshd.py"
+    doins "${FILESDIR}/genpack-init-ssh-fw-cfg.py"
 
     exeinto /usr/lib/genpack/package-scripts/sys-auth/polkit
     doexe "${FILESDIR}/polkit.sh"
@@ -175,6 +176,16 @@ src_install() {
     if use sshd; then
         exeinto /usr/lib/genpack/package-scripts/net-misc/openssh
         doexe "${FILESDIR}/sshd.sh"
+
+        # The `vm` command always hands the build host's SSH public keys to the
+        # guest through QEMU fw_cfg (opt/ssh-public-key). ssh-fw-cfg.py receives
+        # them and only deploys them automatically when the upper layer is tmpfs,
+        # i.e. a transient boot with no place to persist authorized_keys; on a
+        # disk-installed artifact it just logs that `import-fw-ssh-key` is
+        # available. So this pair is safe to ship for every profile, which is why
+        # it used to live in genpack/paravirt (excluded by !genpack/systemimg).
+        exeinto /usr/bin
+        newexe "${FILESDIR}/import-fw-ssh-key.py" import-fw-ssh-key
     fi
     if use vi; then
         exeinto /usr/lib/genpack/package-scripts/app-editors/vim
