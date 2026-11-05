@@ -4,7 +4,7 @@ inherit git-r3
 DESCRIPTION="Paravirt virtual machine frontend"
 HOMEPAGE="https://github.com/shimarin/vm"
 EGIT_REPO_URI="https://github.com/shimarin/vm.git"
-EGIT_COMMIT="24bc9f757d9000a825c856da437ad1d9b25967c5"
+EGIT_COMMIT="65a535d913c92dbb133f0c20bfa1a3dbe32c8f86"
 
 LICENSE="MIT"
 SLOT="0"
