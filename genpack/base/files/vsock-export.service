@@ -1,0 +1,20 @@
+[Unit]
+Description=vsock relay to 127.0.0.1:%i
+Documentation=man:systemd-socket-proxyd(8)
+# Same guard as vsock-export@.socket; the service is only reached through that
+# socket, but keeping the pair symmetric also covers a manual `systemctl start`.
+ConditionVirtualization=vm
+ConditionPathExists=/dev/vsock
+
+[Service]
+# systemd-socket-proxyd ships with systemd and reports readiness with READY=1.
+# No extra package is needed on the guest side; the host-side socat layer that
+# `vm --export-vsock` starts is a different matter (the proxy cannot connect *to*
+# a vsock address, so it cannot replace that layer).
+# The relay forwards no socket side-channel information: SO_PEERCRED,
+# SCM_CREDENTIALS and friends are dropped, so every host-side connection looks
+# like this process. --proxy-protocol=v1 (systemd >= 261) can carry the real
+# address, but only if the receiving service speaks proxy_protocol, so it stays
+# off by default here.
+Type=notify
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --connections-max=64 127.0.0.1:%i

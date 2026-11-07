@@ -1,0 +1,38 @@
+[Unit]
+Description=Export local TCP port %i over vsock (vsock::%i -> 127.0.0.1:%i)
+Documentation=man:systemd-socket-proxyd(8) man:systemd.socket(5)
+# Guarded so that this can ship in every profile, including systemimg/baremetal
+# and the build host itself. ConditionPathExists=/dev/vsock alone is not a guard:
+# a host that runs VMs has /dev/vsock from vhost_vsock. ConditionVirtualization=vm
+# also excludes containers inside a VM, whose AF_VSOCK belongs to the outer host
+# (the same test systemd-ssh-generator uses for its vsock listener). Where the
+# guard does not hold the unit is *skipped*, not failed, so leaving it enabled in
+# genpack.json5 `services:` stays harmless.
+ConditionVirtualization=vm
+ConditionPathExists=/dev/vsock
+
+[Socket]
+# `vm run --export-vsock=PORT[:NAME]` on the host connects to this port, so %i is
+# the literal PORT from the vm command line - unlike --sock-forward there is no
+# CID-based offset. Assign a fixed port per artifact so that exported ports cannot
+# collide with each other or with a port the service already listens on.
+# AF_VSOCK provides no source-CID allowlist for this listener. Any host process
+# that can open an AF_VSOCK connection can bypass the Unix socket exported by
+# `vm` and connect straight to this guest CID and port, so the owner and mode of
+# $XDG_RUNTIME_DIR/vm/<name>/vsock/<name>.sock are not access control for it.
+# Linux vhost-vsock does not normally route connections directly between sibling
+# guests, so the exposure is to host processes rather than to other VMs.
+ListenStream=vsock::%i
+# Accept=no is the default: systemd-socket-proxyd is handed the listening socket
+# via $LISTEN_FDS and accepts each connection itself. That keeps it at one
+# event-driven process per exported port instead of a fork-per-connection bridge,
+# but it also means MaxConnections=/MaxConnectionsPerSource= do not apply here
+# (the cap is the proxy's --connections-max= below). The polling limit, which
+# defaults to 15 events per 2s for Accept=no, is raised for a busy service. It
+# needs systemd >= 255; on the older systemd of the foreign-distro stub images it
+# is ignored as an unknown directive and the relay itself still works.
+PollLimitIntervalSec=2s
+PollLimitBurst=50
+
+[Install]
+WantedBy=sockets.target

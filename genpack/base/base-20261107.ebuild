@@ -208,6 +208,22 @@ src_install() {
     exeinto /usr/bin
     newexe "${FILESDIR}/glsa-check.py" genpack-glsa-check
 
+    # Templates that export a guest TCP listener over AF_VSOCK, so that the host
+    # can reach it through `vm run --export-vsock=PORT[:NAME]` without waiting on
+    # the guest's networking (the reverse direction of net-misc/sock-forward).
+    # The relay is systemd-socket-proxyd, which ships with systemd itself, so
+    # these two files add no dependency and cost nothing unless an artifact
+    # enables them from genpack.json5 `services:`. They live in base rather than
+    # in genpack/paravirt because --export-vsock also works for the systemimg
+    # profiles, which exclude paravirt (`!genpack/systemimg`); the units are
+    # therefore guarded by ConditionVirtualization=vm so that baremetal installs
+    # and the build host merely skip them. ConditionPathExists=/dev/vsock alone
+    # would not be a guard, since a host that runs VMs has /dev/vsock from
+    # vhost_vsock itself.
+    insinto /usr/lib/systemd/system
+    newins "${FILESDIR}/vsock-export.socket" "vsock-export@.socket"
+    newins "${FILESDIR}/vsock-export.service" "vsock-export@.service"
+
     # These modules are always active (base functionality) — installed directly.
     insinto /usr/lib/genpack-init
     use banner && doins "${FILESDIR}/01banner.py"
