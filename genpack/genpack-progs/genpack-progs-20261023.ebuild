@@ -19,6 +19,7 @@ RDEPEND="
     net-analyzer/tcpdump app-editors/nano app-editors/vim
     app-misc/figlet
     sys-fs/squashfs-tools[lz4,lzma,lzo,xattr,zstd]
+    app-arch/zstd
     sys-fs/mtools
     app-admin/eclean-kernel
     dev-python/tqdm

@@ -69,6 +69,14 @@ def download_primary_xml(repo):
     elif primary_xml_gz_url.endswith(".xz"):
         import lzma
         decompression_func = lzma.decompress
+    elif primary_xml_gz_url.endswith(".zst"):
+        import subprocess
+        def _zstd_decompress(data):
+            p = subprocess.run(["zstd", "-d", "-c"], input=data, capture_output=True)
+            if p.returncode != 0:
+                raise Exception("zstd decompression failed: %s" % p.stderr.decode())
+            return p.stdout
+        decompression_func = _zstd_decompress
     else:
         raise Exception("Unknown compression format: %s" % primary_xml_gz_url)
 
