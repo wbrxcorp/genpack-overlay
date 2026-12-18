@@ -4,8 +4,8 @@
 Resolves the lower-layer target set with portage's resolver API. If a circular
 dependency is reported, the breaker USE flags for the *whole* table are written
 to a package.use file and the set is re-resolved to confirm the cycles are
-gone; then every table package that is part of the graph is emerged (oneshot,
-with that package.use still in effect) so it is built as a warm binpkg. The
+gone; then every table package in the original cycles or new merge list is
+emerged (oneshot, with that package.use still in effect) as a warm binpkg. The
 main emerge afterwards rebuilds those packages with full USE against the
 now-installed versions, which it can order freely because warm binpkgs break
 build-time cycles. A remaining *non-circular* resolution failure (e.g. a
@@ -205,6 +205,7 @@ def break_cycles(targets, table, args, emerge_opts):
     #    happened to report (which is cache- and option-dependent -- see the
     #    module docstring), apply the whole breaker table at once and confirm it
     #    clears every cycle.
+    original_cycles = set(r["cycle_packages"])
     log("circular dependencies detected; applying breaker USE for the whole "
         "table and re-resolving ...")
     write_breaker_pkguse(list(table), table)
@@ -226,11 +227,16 @@ def break_cycles(targets, table, args, emerge_opts):
     #    the now-installed version, ordering freely because warm binpkgs break
     #    build-time cycles. Emerging with the whole table still in effect keeps
     #    every pre-emerge closure cycle-free too.
-    merges = set(r.get("merges", []))
-    needed = [pkg for pkg in table if pkg in merges]
+    # altlist() is a merge plan, not the full graph. It can be incomplete or
+    # unavailable after a non-circular failure, and reduced USE can change the
+    # plan itself. Keep known cycle members even if other breakers still appear.
+    candidates = original_cycles.union(r["merges"])
+    needed = [pkg for pkg in table if pkg in candidates]
     if not needed:
-        log("cycles were broken by USE flags alone but no breaker package is part "
-            "of the dependency graph; the table may need updating.")
+        log("no breaker package found in the original cycles "
+            f"({', '.join(sorted(original_cycles)) or 'unknown'}) or the new "
+            f"merge list (resolution success: {r['success']}, "
+            f"merges: {len(r['merges'])}); the table may need updating.")
         return 1
 
     log(f"emerging breaker packages: {' '.join(needed)}")
