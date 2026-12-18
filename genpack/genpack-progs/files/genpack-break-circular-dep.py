@@ -132,14 +132,12 @@ def resolve_main(targets):
             config.target_config.settings, config.trees, myopts, params,
             "merge", targets, None)
         result["success"] = bool(success)
-        # altlist() is available even when resolution ultimately failed for a
-        # non-circular reason; capture it regardless so the breaker can still
-        # tell which of its table packages are part of the graph in that case.
-        try:
-            result["merges"] = [p.cp for p in dg.altlist() if hasattr(p, "cp")]
-        except Exception:
-            if success:
-                result["success"] = False
+        # altlist() can run the scheduler. On a partial graph (e.g. a masked
+        # dependency) that can fabricate a cycle such as go -> go before
+        # Portage has backtracked to go-bootstrap. On failure only read tasks
+        # already serialized by the resolver.
+        tasks = dg.altlist() if success else dg._dynamic_config._serialized_tasks_cache
+        result["merges"] = [p.cp for p in tasks or () if hasattr(p, "cp")]
         mygraph = dg._dynamic_config._circular_deps_for_display
         result["circular"] = mygraph is not None
         if mygraph is not None:
